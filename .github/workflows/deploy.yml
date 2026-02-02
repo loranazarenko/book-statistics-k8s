@@ -1,0 +1,52 @@
+name: Deploy to GKE
+
+on:
+  repository_dispatch:
+    types: [deploy]
+  workflow_dispatch:
+
+env:
+  GKE_CLUSTER: ${{ secrets.GKE_CLUSTER }}
+  GKE_ZONE: ${{ secrets.GKE_ZONE }}
+  GKE_PROJECT: ${{ secrets.GKE_PROJECT }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          service_account_key: ${{ secrets.GKE_SA_KEY }}
+          project_id: ${{ secrets.GKE_PROJECT }}
+
+      - name: Configure kubectl
+        run: |
+          gcloud container clusters get-credentials ${{ env.GKE_CLUSTER }} \
+            --zone ${{ env.GKE_ZONE }} \
+            --project ${{ env.GKE_PROJECT }}
+
+      - name: Deploy to GKE
+        run: |
+          kubectl apply -k overlays/prod
+          
+          # Restart 
+          kubectl rollout restart deployment/gateway
+          kubectl rollout restart deployment/books-service
+          kubectl rollout restart deployment/frontend
+          
+          # Wait
+          kubectl rollout status deployment/gateway --timeout=5m
+          kubectl rollout status deployment/books-service --timeout=5m
+          kubectl rollout status deployment/frontend --timeout=5m
+
+      - name: Get Ingress IP
+        run: |
+          echo "Waiting for Ingress IP..."
+          kubectl get ingress public-ingress -w &
+          sleep 30
+          INGRESS_IP=$(kubectl get ingress public-ingress -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+          echo "Application URL: http://$INGRESS_IP"

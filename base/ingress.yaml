@@ -1,0 +1,52 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: public-ingress
+  annotations:
+    kubernetes.io/ingress.class: "gce"
+spec:
+  rules:
+  - http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: frontend
+            port:
+              number: 80
+
+      # Gateway API endpoints
+      - path: /api
+        pathType: Prefix
+        backend:
+          service:
+            name: gateway
+            port:
+              number: 80
+
+      # OAuth endpoints
+      - path: /oauth2
+        pathType: Prefix
+        backend:
+          service:
+            name: gateway
+            port:
+              number: 80
+
+      - path: /login
+        pathType: Prefix
+        backend:
+          service:
+            name: gateway
+            port:
+              number: 80
+
+      # Profile endpoint
+      - path: /profile
+        pathType: Prefix
+        backend:
+          service:
+            name: gateway
+            port:
+              number: 80
